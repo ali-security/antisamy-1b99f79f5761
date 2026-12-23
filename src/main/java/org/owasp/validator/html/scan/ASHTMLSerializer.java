@@ -67,4 +67,14 @@ public class ASHTMLSerializer extends org.apache.xml.serialize.HTMLSerializer {
 			_printer.flush();
 	}
 
+	@Override
+	protected String escapeURI(String uri) {
+		try {
+			printEscaped(uri);
+		} catch (IOException e) {
+			// The underlying printer retains the IOException and it is rethrown
+			// when serialization completes, so nothing else to do here.
+		}
+		return "";
+	}
 }

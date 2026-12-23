@@ -1370,7 +1370,36 @@ static final String test33 = "<html>\n"
         assertThat(as.scan(test33, policy, AntiSamy.SAX).getCleanHTML(), not(containsString("javascript&#00058x=alert,x%281%29")));
         assertThat(as.scan(test33, policy, AntiSamy.DOM).getCleanHTML(), not(containsString("javascript&#00058x=alert,x%281%29")));
     }
-    
+
+    @Test
+    public void entityReferenceEncodedInHtmlAttribute() throws ScanException, PolicyException {
+        // Concern is that "&" is not being encoded and "#00058" was not being interpreted as ":"
+        // so the validations based on regexp passed and a browser would load "&:" together.
+        // All this when not using the XHTML serializer.
+        Policy revised = policy.cloneWithDirective("useXHTML","false");
+        assertThat(as.scan("<p><a href=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\">xss</a></p>", revised, AntiSamy.DOM).getCleanHTML(),
+                containsString("javascript&amp;#00058"));
+        assertThat(as.scan("<p><a href=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\">xss</a></p>", revised, AntiSamy.SAX).getCleanHTML(),
+                containsString("javascript&amp;#00058"));
+    }
+
+    @Test
+    public void entityReferenceEncodedInHtmlUriAttributes() throws ScanException, PolicyException {
+        // Same concern as above for any URI attribute (href, src) printed by the HTML serializer:
+        // the raw "&#00058" must never reach the output where a browser would decode it as ":".
+        Policy revised = policy.cloneWithDirective(Policy.USE_XHTML, "false");
+        String anchor = "<p><a href=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\">xss</a></p>";
+        String image = "<p><img src=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\" /></p>";
+        for (String input : new String[] { anchor, image }) {
+            String dom = as.scan(input, revised, AntiSamy.DOM).getCleanHTML();
+            String sax = as.scan(input, revised, AntiSamy.SAX).getCleanHTML();
+            assertThat(dom, not(containsString("javascript&#00058")));
+            assertThat(sax, not(containsString("javascript&#00058")));
+            assertThat(dom, containsString("javascript&amp;#00058"));
+            assertThat(sax, containsString("javascript&amp;#00058"));
+        }
+    }
+
     // TODO: This issue is a valid enhancement request. We are trying to decide whether to implement in the future.
     // Commenting out the test case for now so test failures aren't included in a released version of AntiSamy.
 /*
