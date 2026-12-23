@@ -46,6 +46,14 @@ public class Constants {
     	"iframe", "script", "link"
     };
 
+    /*
+     * Elements whose content browsers parse as raw text, so a comment kept inside
+     * one of them is read as text and the markup it holds becomes live (mXSS).
+     */
+    static final Set<String> rawTextTags = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+        "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title", "xmp"
+    )));
+
     static {
         Attribute paramNameAttr = new Attribute("name", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );
         Attribute paramValueAttr = new Attribute("value", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );
