@@ -24,6 +24,7 @@
 package org.owasp.validator.html.scan;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 import org.owasp.validator.html.Policy;
 import org.owasp.validator.html.model.Attribute;
@@ -53,6 +54,14 @@ public class Constants {
     static final Set<String> rawTextTags = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
         "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title", "xmp"
     )));
+
+    /*
+     * Comment content that browsers would end early once it is written back out
+     * as <!--content-->: a leading ">" or "->" (read as "<!-->" and "<!--->"), or
+     * a "-->" or "--!>" inside it. The parser keeps reading past those endings, so
+     * the markup that follows them would become live (mXSS).
+     */
+    static final Pattern unsafeCommentContent = Pattern.compile("^-?>|--!?>");
 
     static {
         Attribute paramNameAttr = new Attribute("name", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );

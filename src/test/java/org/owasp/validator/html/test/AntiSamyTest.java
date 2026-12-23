@@ -790,7 +790,7 @@ public class AntiSamyTest {
         assertTrue(crd.getErrorMessages().size() > 0);
         assertTrue(crs.getErrorMessages().size() > 0);
 
-        assertTrue(crSax.contains("&lt;script") && !crDom.contains("<script"));
+        assertTrue(crSax.contains("&lt;script") && !crSax.contains("<script"));
         assertTrue(crDom.contains("&lt;script") && !crDom.contains("<script"));
     }
 
@@ -1488,6 +1488,47 @@ static final String test33 = "<html>\n"
         // Comments outside raw text elements are still preserved.
         assertThat(as.scan("<div><!-- comment --></div>", revised, AntiSamy.DOM).getCleanHTML(), containsString("<!-- comment -->"));
         assertThat(as.scan("<div><!-- comment --></div>", revised, AntiSamy.SAX).getCleanHTML(), containsString("<!-- comment -->"));
+    }
+
+    @Test
+    public void testBangCommentsWhenPreservingComments() throws ScanException, PolicyException {
+        // Concern is that when preserving comments, certain endings of comments would be
+        // misinterpreted.
+        TestPolicy revised = policy.cloneWithDirective(Policy.PRESERVE_COMMENTS, "true");
+        assertThat(as.scan("<!--<div/>--!><img src=x onerror=mxss(1)> <li>--></p>", revised, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+        assertThat(as.scan("<!--<div/>--!><img src=x onerror=mxss(1)> <li>--></p>", revised, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+        assertThat(as.scan("<!--<div/>--><img src=x onerror=mxss(1)> <li>--></p><input/>", revised, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+        assertThat(as.scan("<!--<div/>--><img src=x onerror=mxss(1)> <li>--></p><input/>", revised, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+    }
+
+    @Test
+    public void testCommentsEndedEarlyByBrowsersWhenPreservingComments() throws ScanException, PolicyException {
+        // Browsers end a comment at "--!>", and right away for "<!-->" and "<!--->". The parser
+        // keeps reading up to "-->" instead, so the markup it took into the comment must not be
+        // written back out, or browsers would render it as live tags.
+        String[] payloads = {
+            "<div><!--a--!><img src=x onerror=mxss(1)>--></div>",
+            "<p>text <!-- a ---!><img src=x onerror=mxss(1)> --></p>",
+            "<div><!--><img src=x onerror=mxss(1)>--></div>",
+            "<div><!---><img src=x onerror=mxss(1)>--></div>",
+            // conditional directives are stripped before the comment is written back out
+            "<div><!---[if IE]-!><img src=x onerror=mxss(1)>--></div>",
+            "<div><!--[if IE]-><img src=x onerror=mxss(1)>--></div>"
+        };
+
+        TestPolicy revised = policy.cloneWithDirective(Policy.PRESERVE_COMMENTS, "true");
+        Policy xhtml = revised.cloneWithDirective(Policy.USE_XHTML, "true");
+
+        for (String payload : payloads) {
+            assertThat(as.scan(payload, revised, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+            assertThat(as.scan(payload, revised, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+            assertThat(as.scan(payload, xhtml, AntiSamy.DOM).getCleanHTML(), not(containsString("mxss")));
+            assertThat(as.scan(payload, xhtml, AntiSamy.SAX).getCleanHTML(), not(containsString("mxss")));
+        }
+
+        // Comments that browsers end where the parser does are still preserved.
+        assertThat(as.scan("<div><!-- a -- b ! c --></div>", revised, AntiSamy.DOM).getCleanHTML(), containsString("<!-- a -- b ! c -->"));
+        assertThat(as.scan("<div><!-- a -- b ! c --></div>", revised, AntiSamy.SAX).getCleanHTML(), containsString("<!-- a -- b ! c -->"));
     }
 
     // TODO: This issue is a valid enhancement request. We are trying to decide whether to implement in the future.
